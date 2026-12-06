@@ -137,9 +137,3 @@ Cyber shield project/
 
 ---
 
-## Limitations
-
-- **Educational Purpose:** Cyber Shield AI is an educational static-analysis tool, not a replacement for an enterprise firewall, endpoint antivirus, or live threat-intelligence gateway.
-- **No Dynamic/Live Inspection:** By design, the URL scanner never visits submitted URLs, checks live SSL certificates, performs WHOIS/DNS lookups, or inspects live webpage HTML. A newly registered malicious domain with a clean-looking HTTPS URL may score low statically.
-- **Email Header Scope:** The email analyzer inspects pasted message subject/body text rather than raw SMTP `SPF`/`DKIM`/`DMARC` mail server headers.
-- **Local Password Checker:** Password strength checks do not query external breach databases (such as Have I Been Pwned) in order to preserve zero external network transmission.

@@ -1,0 +1,57 @@
+{
+  "dataset_name": "PhiUSIIL Phishing URL Dataset (UCI ID 967)",
+  "total_samples": 235370,
+  "duplicates_removed": 425,
+  "phishing_samples": 100520,
+  "legitimate_samples": 134850,
+  "train_samples": 188296,
+  "test_samples": 47074,
+  "feature_count": 20,
+  "selected_model": {
+    "model_name": "LogisticRegression",
+    "accuracy": 0.9917,
+    "precision": 0.9998,
+    "recall": 0.9807,
+    "f1_score": 0.9902,
+    "confusion_matrix": [
+      [
+        26967,
+        3
+      ],
+      [
+        388,
+        19716
+      ]
+    ]
+  },
+  "comparison_baseline": {
+    "model_name": "RandomForestClassifier",
+    "accuracy": 0.9914,
+    "precision": 0.9982,
+    "recall": 0.9816,
+    "f1_score": 0.9899,
+    "confusion_matrix": [
+      [
+        26935,
+        35
+      ],
+      [
+        369,
+        19735
+      ]
+    ]
+  },
+  "top_features": {
+    "is_https": -7.8501,
+    "num_subdomains": 6.3593,
+    "num_dots_domain": -5.0287,
+    "path_keyword_count": 2.472,
+    "has_free_hosting": 1.33,
+    "domain_digit_ratio": 1.2831,
+    "domain_letter_ratio": 0.7719,
+    "num_hyphens_domain": 0.6924,
+    "domain_digit_count": 0.6354,
+    "has_suspicious_tld": 0.5707
+  },
+  "trained_at_utc": "2026-12-06T16:45:07.965339+00:00"
+}

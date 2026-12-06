@@ -1,0 +1,172 @@
+{% extends 'base.html' %}
+
+{% block title %}Email Phishing Analyzer | Cyber Shield AI{% endblock %}
+{% block page_heading %}Email Phishing Analyzer{% endblock %}
+{% block page_subheading %}Detect urgency tactics, credential harvesting, impersonation, and embedded links{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-12 col-lg-7">
+    <div class="cyber-card mb-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h6 fw-semibold mb-0"><i class="bi bi-envelope-exclamation text-info me-2"></i>Paste Email or Message Content</h2>
+        <span class="badge badge-info-cyber">Static Text &amp; Link Analysis</span>
+      </div>
+
+      <form method="post" novalidate>
+        {% csrf_token %}
+        <div class="mb-3">
+          <label for="{{ form.subject.id_for_label }}" class="form-label small text-secondary fw-medium">Subject Line (Optional)</label>
+          {{ form.subject }}
+        </div>
+        <div class="mb-3">
+          <label for="{{ form.content.id_for_label }}" class="form-label small text-secondary fw-medium">Message Body</label>
+          {{ form.content }}
+          {% if form.content.errors %}
+            <div class="text-danger small mt-2">{{ form.content.errors|striptags }}</div>
+          {% endif %}
+        </div>
+
+        <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center">
+          <button type="submit" class="btn btn-cyber">
+            <i class="bi bi-search me-1"></i> Analyze Email
+          </button>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="sampleSafeEmailBtn">Sample Safe</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="samplePhishEmailBtn">Sample Phishing</button>
+          </div>
+        </div>
+      </form>
+    </div>
+
+    {% if result %}
+    <div class="cyber-card">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+          <span class="small text-secondary d-block">Classification</span>
+          {% if result.classification == 'Safe' %}
+            <span class="badge-classification badge-safe fs-6"><i class="bi bi-check-circle-fill"></i> Safe</span>
+          {% elif result.classification == 'Suspicious' %}
+            <span class="badge-classification badge-suspicious fs-6"><i class="bi bi-exclamation-triangle-fill"></i> Suspicious</span>
+          {% else %}
+            <span class="badge-classification badge-high-risk fs-6"><i class="bi bi-shield-x"></i> High Risk</span>
+          {% endif %}
+        </div>
+        <div class="text-end">
+          <span class="small text-secondary d-block">Risk Score</span>
+          <span class="fs-3 fw-bold {% if result.classification == 'Safe' %}text-success{% elif result.classification == 'Suspicious' %}text-warning{% else %}text-danger{% endif %}">
+            {{ result.risk_score }}<span class="fs-6 text-secondary">/100</span>
+          </span>
+        </div>
+      </div>
+
+      <div class="risk-progress mb-3">
+        <div class="h-100 {% if result.classification == 'Safe' %}bg-success{% elif result.classification == 'Suspicious' %}bg-warning{% else %}bg-danger{% endif %}" style="width: {{ result.risk_score }}%;"></div>
+      </div>
+
+      <div class="mb-3">
+        <h4 class="h6 fw-semibold">Explanation</h4>
+        <p class="small text-secondary mb-0">{{ result.explanation }}</p>
+      </div>
+
+      <div class="mb-3">
+        <h4 class="h6 fw-semibold mb-2">Detected Warning Indicators</h4>
+        <div class="d-flex flex-column gap-2">
+          {% for ind in result.indicators %}
+          <div class="indicator-item">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <strong class="small">{{ ind.label }}</strong>
+              <span class="badge {% if ind.severity == 'high' %}bg-danger{% elif ind.severity == 'medium' %}bg-warning text-dark{% elif ind.severity == 'safe' %}bg-success{% else %}bg-info text-dark{% endif %}">
+                {{ ind.severity|upper }}
+              </span>
+            </div>
+            <div class="small text-secondary">{{ ind.detail }}</div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      {% if result.extracted_urls %}
+      <div class="mb-3">
+        <h4 class="h6 fw-semibold mb-2">Extracted URLs (Statically Inspected, Never Visited)</h4>
+        <div class="table-responsive">
+          <table class="table cyber-table table-sm">
+            <thead>
+              <tr>
+                <th>Defanged URL</th>
+                <th>Classification</th>
+                <th>Score</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for u in result.extracted_urls %}
+              <tr>
+                <td class="font-mono small" style="word-break: break-all;">{{ u.defanged_url }}</td>
+                <td>
+                  {% if u.classification == 'Safe' %}
+                    <span class="badge-classification badge-safe">Safe</span>
+                  {% elif u.classification == 'Suspicious' %}
+                    <span class="badge-classification badge-suspicious">Suspicious</span>
+                  {% else %}
+                    <span class="badge-classification badge-high-risk">High Risk</span>
+                  {% endif %}
+                </td>
+                <td class="fw-semibold">{{ u.risk_score }}/100</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      {% endif %}
+
+      <div class="mb-3">
+        <h4 class="h6 fw-semibold mb-2">Safety Recommendations</h4>
+        <ul class="small text-secondary mb-0 ps-3">
+          {% for rec in result.recommendations %}
+            <li class="mb-1">{{ rec }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+
+      {% if saved_record %}
+      <div class="pt-3 border-top border-secondary border-opacity-25 d-flex justify-content-between align-items-center">
+        <span class="small text-success"><i class="bi bi-database-check me-1"></i> Saved to your Scan History</span>
+        <a href="{% url 'scanner:email_detail' saved_record.id %}" class="btn btn-sm btn-cyber-outline">Open Saved Report</a>
+      </div>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="col-12 col-lg-5">
+    <div class="cyber-card">
+      <h2 class="h6 fw-semibold mb-3"><i class="bi bi-list-check text-info me-2"></i>What This Analyzer Inspects</h2>
+      <ul class="small text-secondary ps-3 mb-0">
+        <li class="mb-2"><strong class="text-light">Urgency &amp; Threats:</strong> Deadlines like "within 24 hours", account suspension warnings, or legal threats.</li>
+        <li class="mb-2"><strong class="text-light">Credential / OTP Harvesting:</strong> Requests for passwords, PINs, OTP codes, or card verification.</li>
+        <li class="mb-2"><strong class="text-light">Impersonation Cues:</strong> Banking, invoice, delivery, or IT helpdesk impersonation phrases.</li>
+        <li class="mb-2"><strong class="text-light">Risky Attachments:</strong> Mentions of executables, script files, macro documents, or archive attachments.</li>
+        <li><strong class="text-light">Static Link Inspection:</strong> Extracts embedded URLs and runs static URL analysis without ever visiting them.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const subj = document.getElementById('{{ form.subject.id_for_label }}');
+  const body = document.getElementById('{{ form.content.id_for_label }}');
+
+  document.getElementById('sampleSafeEmailBtn')?.addEventListener('click', function () {
+    subj.value = 'Team meeting agenda for Thursday';
+    body.value = 'Hi team, please find our agenda for Thursday morning attached in the shared workspace notes. Let me know if you want to add any discussion topics before Wednesday afternoon. Best regards, Alex.';
+  });
+
+  document.getElementById('samplePhishEmailBtn')?.addEventListener('click', function () {
+    subj.value = 'URGENT: Your Bank Account Will Be Suspended Within 24 Hours';
+    body.value = 'Dear Customer, unauthorized activity was detected on your PayPal banking profile. Failure to verify your password and OTP code immediately will result in account suspension. Kindly click here to confirm your identity: http://paypal-verify-security.tk/login?otp=required or open attached invoice_update.zip.';
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,121 @@
+{% extends 'base.html' %}
+
+{% block title %}Email Analysis Report #{{ scan.id }} | Cyber Shield AI{% endblock %}
+{% block page_heading %}Email Analysis Report #{{ scan.id }}{% endblock %}
+{% block page_subheading %}Recorded on {{ scan.created_at|date:"Y-m-d H:i:s" }} UTC{% endblock %}
+
+{% block content %}
+<div class="mb-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+  <a href="{% url 'scanner:history' %}" class="btn btn-sm btn-cyber-outline">
+    <i class="bi bi-arrow-left me-1"></i> Back to Scan History
+  </a>
+  <form method="post" action="{% url 'scanner:delete_email_scan' scan.id %}">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-sm btn-outline-danger" onclick="return confirm('Delete this email analysis record from your history?');">
+      <i class="bi bi-trash me-1"></i> Delete Record
+    </button>
+  </form>
+</div>
+
+<div class="cyber-card">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+    <div>
+      <span class="small text-secondary d-block mb-1">Classification</span>
+      {% if scan.classification == 'Safe' %}
+        <span class="badge-classification badge-safe fs-6"><i class="bi bi-check-circle-fill"></i> Safe</span>
+      {% elif scan.classification == 'Suspicious' %}
+        <span class="badge-classification badge-suspicious fs-6"><i class="bi bi-exclamation-triangle-fill"></i> Suspicious</span>
+      {% else %}
+        <span class="badge-classification badge-high-risk fs-6"><i class="bi bi-shield-x"></i> High Risk</span>
+      {% endif %}
+    </div>
+    <div class="text-end">
+      <span class="small text-secondary d-block">Risk Score</span>
+      <span class="fs-2 fw-bold {% if scan.classification == 'Safe' %}text-success{% elif scan.classification == 'Suspicious' %}text-warning{% else %}text-danger{% endif %}">
+        {{ scan.risk_score }}/100
+      </span>
+    </div>
+  </div>
+
+  <div class="risk-progress mb-3">
+    <div class="h-100 {% if scan.classification == 'Safe' %}bg-success{% elif scan.classification == 'Suspicious' %}bg-warning{% else %}bg-danger{% endif %}" style="width: {{ scan.risk_score }}%;"></div>
+  </div>
+
+  {% if scan.subject %}
+  <div class="mb-3">
+    <div class="small text-secondary">Subject</div>
+    <div class="fw-semibold">{{ scan.subject }}</div>
+  </div>
+  {% endif %}
+
+  <div class="mb-4">
+    <h2 class="h6 fw-semibold mb-2">Safe Content Preview</h2>
+    <div class="defanged-box font-mono small">{{ scan.content_snippet }}</div>
+  </div>
+
+  <div class="mb-4">
+    <h2 class="h6 fw-semibold">Explanation</h2>
+    <p class="small text-secondary mb-0">{{ scan.explanation }}</p>
+  </div>
+
+  <div class="mb-4">
+    <h2 class="h6 fw-semibold mb-2">Detected Warning Indicators</h2>
+    <div class="d-flex flex-column gap-2">
+      {% for ind in scan.indicators %}
+      <div class="indicator-item">
+        <div class="d-flex justify-content-between align-items-center mb-1">
+          <strong class="small">{{ ind.label }}</strong>
+          <span class="badge {% if ind.severity == 'high' %}bg-danger{% elif ind.severity == 'medium' %}bg-warning text-dark{% elif ind.severity == 'safe' %}bg-success{% else %}bg-info text-dark{% endif %}">
+            {{ ind.severity|upper }}
+          </span>
+        </div>
+        <div class="small text-secondary">{{ ind.detail }}</div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  {% if scan.extracted_urls %}
+  <div class="mb-4">
+    <h2 class="h6 fw-semibold mb-2">Extracted URLs (Statically Inspected, Never Visited)</h2>
+    <div class="table-responsive">
+      <table class="table cyber-table table-sm">
+        <thead>
+          <tr>
+            <th>Defanged URL</th>
+            <th>Classification</th>
+            <th>Score</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in scan.extracted_urls %}
+          <tr>
+            <td class="font-mono small" style="word-break: break-all;">{{ u.defanged_url }}</td>
+            <td>
+              {% if u.classification == 'Safe' %}
+                <span class="badge-classification badge-safe">Safe</span>
+              {% elif u.classification == 'Suspicious' %}
+                <span class="badge-classification badge-suspicious">Suspicious</span>
+              {% else %}
+                <span class="badge-classification badge-high-risk">High Risk</span>
+              {% endif %}
+            </td>
+            <td class="fw-semibold">{{ u.risk_score }}/100</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+
+  <div>
+    <h2 class="h6 fw-semibold mb-2">Safety Recommendations</h2>
+    <ul class="small text-secondary mb-0 ps-3">
+      {% for rec in scan.recommendations %}
+        <li class="mb-1">{{ rec }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>
+{% endblock %}

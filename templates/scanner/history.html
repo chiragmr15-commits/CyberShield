@@ -1,0 +1,120 @@
+{% extends 'base.html' %}
+
+{% block title %}Scan History | Cyber Shield AI{% endblock %}
+{% block page_heading %}Scan History{% endblock %}
+{% block page_subheading %}Search and filter your personal URL scans and email analyses{% endblock %}
+
+{% block content %}
+<div class="cyber-card mb-4">
+  <form method="get" class="row g-3 align-items-end">
+    <div class="col-12 col-md-5">
+      <label for="searchQuery" class="form-label small text-secondary fw-medium">Search URL, Domain, or Email Preview</label>
+      <input type="text" id="searchQuery" name="q" value="{{ query }}" class="form-control cyber-input" placeholder="Search domain, keyword, or message preview...">
+    </div>
+    <div class="col-6 col-md-2">
+      <label for="scanTypeFilter" class="form-label small text-secondary fw-medium">Scan Type</label>
+      <select id="scanTypeFilter" name="scan_type" class="form-select cyber-select">
+        <option value="all" {% if scan_type == 'all' %}selected{% endif %}>All Types</option>
+        <option value="url" {% if scan_type == 'url' %}selected{% endif %}>URL Scans</option>
+        <option value="email" {% if scan_type == 'email' %}selected{% endif %}>Email Analyses</option>
+      </select>
+    </div>
+    <div class="col-6 col-md-3">
+      <label for="classificationFilter" class="form-label small text-secondary fw-medium">Classification</label>
+      <select id="classificationFilter" name="classification" class="form-select cyber-select">
+        <option value="all" {% if classification == 'all' %}selected{% endif %}>All Classifications</option>
+        <option value="Safe" {% if classification == 'Safe' %}selected{% endif %}>Safe</option>
+        <option value="Suspicious" {% if classification == 'Suspicious' %}selected{% endif %}>Suspicious</option>
+        <option value="High Risk" {% if classification == 'High Risk' %}selected{% endif %}>High Risk</option>
+      </select>
+    </div>
+    <div class="col-12 col-md-2 d-flex gap-2">
+      <button type="submit" class="btn btn-cyber w-100">Filter</button>
+      <a href="{% url 'scanner:history' %}" class="btn btn-outline-secondary">Reset</a>
+    </div>
+  </form>
+</div>
+
+<div class="cyber-card">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="h6 fw-semibold mb-0">Recorded Scans ({{ total_results }})</h2>
+    <span class="small text-secondary">Scoped strictly to {{ user.username }}</span>
+  </div>
+
+  {% if page_obj.object_list %}
+  <div class="table-responsive">
+    <table class="table cyber-table align-middle">
+      <thead>
+        <tr>
+          <th>Scan Type</th>
+          <th>Submitted URL / Safe Email Preview</th>
+          <th>Classification</th>
+          <th>Risk Score</th>
+          <th>Date &amp; Time</th>
+          <th class="text-end">Details</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for rec in page_obj.object_list %}
+        <tr>
+          <td>
+            {% if rec.scan_type == 'URL' %}
+              <span class="badge badge-info-cyber"><i class="bi bi-link-45deg"></i> URL</span>
+            {% else %}
+              <span class="badge bg-secondary bg-opacity-25 text-light border border-secondary border-opacity-25"><i class="bi bi-envelope"></i> Email</span>
+            {% endif %}
+          </td>
+          <td class="font-mono small text-truncate" style="max-width: 340px;" title="{{ rec.target_display }}">
+            {{ rec.target_display }}
+          </td>
+          <td>
+            {% if rec.classification == 'Safe' %}
+              <span class="badge-classification badge-safe"><i class="bi bi-check-circle-fill"></i> Safe</span>
+            {% elif rec.classification == 'Suspicious' %}
+              <span class="badge-classification badge-suspicious"><i class="bi bi-exclamation-triangle-fill"></i> Suspicious</span>
+            {% else %}
+              <span class="badge-classification badge-high-risk"><i class="bi bi-shield-x"></i> High Risk</span>
+            {% endif %}
+          </td>
+          <td class="fw-semibold">{{ rec.risk_score }}/100</td>
+          <td class="small text-secondary text-nowrap">{{ rec.created_at|date:"Y-m-d H:i" }} UTC</td>
+          <td class="text-end">
+            <a href="{% url rec.detail_url_name rec.id %}" class="btn btn-sm btn-cyber-outline">View Report</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if page_obj.has_other_pages %}
+  <nav aria-label="Scan history pagination" class="mt-4">
+    <ul class="pagination pagination-sm justify-content-center mb-0">
+      {% if page_obj.has_previous %}
+        <li class="page-item">
+          <a class="page-link" href="?page={{ page_obj.previous_page_number }}&q={{ query|urlencode }}&scan_type={{ scan_type|urlencode }}&classification={{ classification|urlencode }}">Previous</a>
+        </li>
+      {% endif %}
+      <li class="page-item active">
+        <span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+      </li>
+      {% if page_obj.has_next %}
+        <li class="page-item">
+          <a class="page-link" href="?page={{ page_obj.next_page_number }}&q={{ query|urlencode }}&scan_type={{ scan_type|urlencode }}&classification={{ classification|urlencode }}">Next</a>
+        </li>
+      {% endif %}
+    </ul>
+  </nav>
+  {% endif %}
+  {% else %}
+  <div class="text-center py-5 text-secondary">
+    <i class="bi bi-inbox fs-1 text-info d-block mb-2"></i>
+    <p class="mb-2">No matching scan records found.</p>
+    <div class="d-flex justify-content-center gap-2">
+      <a href="{% url 'scanner:url_scanner' %}" class="btn btn-sm btn-cyber">Scan a URL</a>
+      <a href="{% url 'scanner:email_analyzer' %}" class="btn btn-sm btn-cyber-outline">Analyze an Email</a>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

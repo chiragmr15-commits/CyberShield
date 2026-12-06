@@ -1,0 +1,327 @@
+{% extends 'base.html' %}
+
+{% block title %}Dashboard | Cyber Shield AI{% endblock %}
+{% block page_heading %}Security Operations Dashboard{% endblock %}
+{% block page_subheading %}Real-time overview of your personal URL and email threat scans{% endblock %}
+
+{% block content %}
+<!-- Quick-Access Module Buttons -->
+<div class="d-flex flex-wrap gap-2 mb-4">
+  <a href="{% url 'scanner:url_scanner' %}" class="btn btn-cyber">
+    <i class="bi bi-link-45deg me-1"></i> Scan URL
+  </a>
+  <a href="{% url 'scanner:email_analyzer' %}" class="btn btn-cyber-outline">
+    <i class="bi bi-envelope-exclamation me-1"></i> Analyze Email
+  </a>
+  <a href="{% url 'scanner:password_checker' %}" class="btn btn-cyber-outline">
+    <i class="bi bi-key-fill me-1"></i> Check Password
+  </a>
+  <a href="{% url 'scanner:history' %}" class="btn btn-cyber-outline">
+    <i class="bi bi-clock-history me-1"></i> Full Scan History
+  </a>
+</div>
+
+<!-- Statistics Cards (Real SQLite Data) -->
+<div class="row g-3 mb-4">
+  <div class="col-12 col-sm-6 col-xl">
+    <div class="cyber-card cyber-card-interactive stat-card h-100">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="stat-label">Total URLs Scanned</span>
+        <span class="stat-icon bg-primary bg-opacity-25 text-info"><i class="bi bi-globe2"></i></span>
+      </div>
+      <div class="stat-value text-light">{{ total_url_scans }}</div>
+      <div class="small text-secondary mt-1">Static lexical &amp; ML scans</div>
+    </div>
+  </div>
+
+  <div class="col-12 col-sm-6 col-xl">
+    <div class="cyber-card cyber-card-interactive stat-card h-100">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="stat-label">Total Emails Analyzed</span>
+        <span class="stat-icon bg-info bg-opacity-25 text-info"><i class="bi bi-envelope-paper"></i></span>
+      </div>
+      <div class="stat-value text-light">{{ total_email_scans }}</div>
+      <div class="small text-secondary mt-1">Phishing content inspections</div>
+    </div>
+  </div>
+
+  <div class="col-12 col-sm-6 col-xl">
+    <div class="cyber-card cyber-card-interactive stat-card h-100">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="stat-label">Total Threats Detected</span>
+        <span class="stat-icon bg-danger bg-opacity-25 text-danger"><i class="bi bi-exclamation-octagon"></i></span>
+      </div>
+      <div class="stat-value text-danger">{{ total_threats }}</div>
+      <div class="small text-secondary mt-1">{{ high_risk_scans }} High Risk + {{ suspicious_scans }} Suspicious</div>
+    </div>
+  </div>
+
+  <div class="col-12 col-sm-6 col-xl">
+    <div class="cyber-card cyber-card-interactive stat-card h-100">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="stat-label">Safe Scans</span>
+        <span class="stat-icon bg-success bg-opacity-25 text-success"><i class="bi bi-shield-check"></i></span>
+      </div>
+      <div class="stat-value text-success">{{ safe_scans }}</div>
+      <div class="small text-secondary mt-1">Cleared without major risk</div>
+    </div>
+  </div>
+
+  <div class="col-12 col-sm-6 col-xl">
+    <div class="cyber-card cyber-card-interactive stat-card h-100">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="stat-label">Suspicious Scans</span>
+        <span class="stat-icon bg-warning bg-opacity-25 text-warning"><i class="bi bi-exclamation-triangle"></i></span>
+      </div>
+      <div class="stat-value text-warning">{{ suspicious_scans }}</div>
+      <div class="small text-secondary mt-1">Requires manual caution</div>
+    </div>
+  </div>
+</div>
+
+<!-- Charts Row -->
+<div class="row g-4 mb-4">
+  <div class="col-12 col-lg-5">
+    <div class="cyber-card h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+          <h2 class="h6 fw-semibold mb-0">Safe vs Threat Distribution</h2>
+          <small class="text-secondary">Calculated from your saved SQLite scan records</small>
+        </div>
+        <i class="bi bi-pie-chart-fill text-info"></i>
+      </div>
+      <div class="chart-container">
+        <canvas id="classificationChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-7">
+    <div class="cyber-card h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+          <h2 class="h6 fw-semibold mb-0">Recent Scanning Activity (Last 7 Days)</h2>
+          <small class="text-secondary">Daily volume of URL scans and email analyses</small>
+        </div>
+        <i class="bi bi-bar-chart-line-fill text-info"></i>
+      </div>
+      <div class="chart-container">
+        <canvas id="activityChart"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Recent Scan Records & ML Model Info -->
+<div class="row g-4">
+  <div class="col-12 col-xl-8">
+    <div class="cyber-card h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+          <h2 class="h6 fw-semibold mb-0">Recent Scan Activity</h2>
+          <small class="text-secondary">Latest 8 threat analyses for {{ user.username }}</small>
+        </div>
+        <a href="{% url 'scanner:history' %}" class="btn btn-sm btn-cyber-outline">View All</a>
+      </div>
+
+      {% if recent_records %}
+      <div class="table-responsive">
+        <table class="table cyber-table align-middle">
+          <thead>
+            <tr>
+              <th>Type</th>
+              <th>Target / Safe Preview</th>
+              <th>Classification</th>
+              <th>Risk</th>
+              <th>Date</th>
+              <th class="text-end">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for rec in recent_records %}
+            <tr>
+              <td>
+                {% if rec.scan_type == 'URL' %}
+                  <span class="badge badge-info-cyber"><i class="bi bi-link-45deg"></i> URL</span>
+                {% else %}
+                  <span class="badge bg-secondary bg-opacity-25 text-light border border-secondary border-opacity-25"><i class="bi bi-envelope"></i> Email</span>
+                {% endif %}
+              </td>
+              <td class="font-mono small text-truncate" style="max-width: 260px;" title="{{ rec.target }}">
+                {{ rec.target }}
+              </td>
+              <td>
+                {% if rec.classification == 'Safe' %}
+                  <span class="badge-classification badge-safe"><i class="bi bi-check-circle-fill"></i> Safe</span>
+                {% elif rec.classification == 'Suspicious' %}
+                  <span class="badge-classification badge-suspicious"><i class="bi bi-exclamation-triangle-fill"></i> Suspicious</span>
+                {% else %}
+                  <span class="badge-classification badge-high-risk"><i class="bi bi-shield-x"></i> High Risk</span>
+                {% endif %}
+              </td>
+              <td class="fw-semibold">{{ rec.risk_score }}/100</td>
+              <td class="small text-secondary text-nowrap">{{ rec.created_at|date:"M d, H:i" }}</td>
+              <td class="text-end">
+                <a href="{% url rec.detail_url_name rec.id %}" class="btn btn-sm btn-cyber-outline">Details</a>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="text-center py-5 text-secondary">
+        <i class="bi bi-radar fs-1 text-info d-block mb-2"></i>
+        <p class="mb-2">No scans recorded yet.</p>
+        <p class="small mb-3">Run your first URL scan or Email analysis to populate live SOC telemetry.</p>
+        <a href="{% url 'scanner:url_scanner' %}" class="btn btn-sm btn-cyber">Launch URL Scanner</a>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-12 col-xl-4">
+    <div class="cyber-card h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h6 fw-semibold mb-0">Detection Engine Status</h2>
+        <span class="badge badge-safe">Active</span>
+      </div>
+      {% if model_metrics %}
+      <p class="small text-secondary mb-3">
+        URL Scanner integrates a Scikit-learn <strong class="text-light">{{ model_metrics.selected_model.model_name }}</strong>
+        trained on <strong class="text-light">{{ model_metrics.total_samples }}</strong> labelled URLs from
+        <span class="text-info">{{ model_metrics.dataset_name }}</span>, paired with static heuristics.
+      </p>
+      <div class="row g-2 mb-3">
+        <div class="col-6">
+          <div class="indicator-item">
+            <div class="small text-secondary">Accuracy</div>
+            <div class="fw-bold text-info">{{ model_metrics.selected_model.accuracy|floatformat:4 }}</div>
+          </div>
+        </div>
+        <div class="col-6">
+          <div class="indicator-item">
+            <div class="small text-secondary">F1-Score</div>
+            <div class="fw-bold text-info">{{ model_metrics.selected_model.f1_score|floatformat:4 }}</div>
+          </div>
+        </div>
+        <div class="col-6">
+          <div class="indicator-item">
+            <div class="small text-secondary">Precision</div>
+            <div class="fw-bold text-light">{{ model_metrics.selected_model.precision|floatformat:4 }}</div>
+          </div>
+        </div>
+        <div class="col-6">
+          <div class="indicator-item">
+            <div class="small text-secondary">Recall</div>
+            <div class="fw-bold text-light">{{ model_metrics.selected_model.recall|floatformat:4 }}</div>
+          </div>
+        </div>
+      </div>
+      <div class="small text-secondary">
+        <i class="bi bi-lock-fill text-success me-1"></i>
+        Static analysis only — submitted URLs are never visited or fetched.
+      </div>
+      {% else %}
+      <p class="small text-secondary mb-2">
+        Detection Mode: <strong class="text-warning">Transparent Rule-Based Fallback</strong>
+      </p>
+      <p class="small text-secondary mb-0">
+        No trained Scikit-learn model bundle was found. All URL scans run using static lexical heuristics.
+      </p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>
+  (function () {
+    const rawData = JSON.parse('{{ chart_data_json|escapejs }}');
+    const cls = rawData.classification;
+    const act = rawData.activity;
+
+    const totalClassScans = cls.safe + cls.suspicious + cls.high_risk;
+    const clsCtx = document.getElementById('classificationChart');
+    if (clsCtx) {
+      new Chart(clsCtx, {
+        type: 'doughnut',
+        data: {
+          labels: ['Safe', 'Suspicious', 'High Risk'],
+          datasets: [{
+            data: totalClassScans > 0 ? [cls.safe, cls.suspicious, cls.high_risk] : [0, 0, 0],
+            backgroundColor: ['#10b981', '#f59e0b', '#ef4444'],
+            borderColor: '#111a2e',
+            borderWidth: 3
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '66%',
+          plugins: {
+            legend: {
+              position: 'bottom',
+              labels: { color: '#cbd5e1', padding: 16, usePointStyle: true }
+            },
+            tooltip: {
+              callbacks: {
+                label: function (ctx) {
+                  return ` ${ctx.label}: ${ctx.raw} scan(s)`;
+                }
+              }
+            }
+          }
+        }
+      });
+    }
+
+    const actCtx = document.getElementById('activityChart');
+    if (actCtx) {
+      new Chart(actCtx, {
+        type: 'bar',
+        data: {
+          labels: act.labels,
+          datasets: [
+            {
+              label: 'URL Scans',
+              data: act.url_scans,
+              backgroundColor: 'rgba(99, 102, 241, 0.8)',
+              borderRadius: 6
+            },
+            {
+              label: 'Email Analyses',
+              data: act.email_scans,
+              backgroundColor: 'rgba(56, 189, 248, 0.8)',
+              borderRadius: 6
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: {
+              grid: { color: 'rgba(148, 163, 184, 0.08)' },
+              ticks: { color: '#94a3b8' }
+            },
+            y: {
+              beginAtZero: true,
+              ticks: { stepSize: 1, precision: 0, color: '#94a3b8' },
+              grid: { color: 'rgba(148, 163, 184, 0.08)' }
+            }
+          },
+          plugins: {
+            legend: {
+              position: 'bottom',
+              labels: { color: '#cbd5e1', usePointStyle: true }
+            }
+          }
+        }
+      });
+    }
+  })();
+</script>
+{% endblock %}

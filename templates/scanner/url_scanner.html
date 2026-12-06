@@ -1,0 +1,197 @@
+{% extends 'base.html' %}
+
+{% block title %}Phishing URL Scanner | Cyber Shield AI{% endblock %}
+{% block page_heading %}Phishing URL Scanner{% endblock %}
+{% block page_subheading %}Static lexical inspection &amp; Scikit-learn classification (never visits URLs){% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-12 col-lg-7">
+    <div class="cyber-card mb-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h6 fw-semibold mb-0"><i class="bi bi-search text-info me-2"></i>Analyze a Target URL</h2>
+        <span class="badge badge-info-cyber"><i class="bi bi-shield-lock"></i> Zero Network Fetch</span>
+      </div>
+
+      <form method="post" novalidate id="urlScanForm">
+        {% csrf_token %}
+        <div class="mb-3">
+          <label for="{{ form.url.id_for_label }}" class="form-label small text-secondary fw-medium">Enter URL for Static Inspection</label>
+          {{ form.url }}
+          {% if form.url.errors %}
+            <div class="text-danger small mt-2">{{ form.url.errors|striptags }}</div>
+          {% endif %}
+        </div>
+
+        <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between">
+          <button type="submit" class="btn btn-cyber">
+            <i class="bi bi-shield-shaded me-1"></i> Run Static Scan
+          </button>
+          <div class="d-flex flex-wrap gap-1">
+            <button type="button" class="btn btn-sm btn-outline-secondary sample-url-btn" data-url="https://docs.python.org/3/">Sample Safe</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary sample-url-btn" data-url="http://account-check.example.com/login">Sample Suspicious</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary sample-url-btn" data-url="http://192.168.1.45/paypal-verify-otp/signin.php">Sample High Risk</button>
+          </div>
+        </div>
+      </form>
+    </div>
+
+    {% if result %}
+    <div class="cyber-card">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+          <span class="small text-secondary d-block">Analysis Result</span>
+          <h3 class="h5 fw-bold mb-0">
+            {% if result.classification == 'Safe' %}
+              <span class="badge-classification badge-safe fs-6"><i class="bi bi-check-circle-fill"></i> Safe</span>
+            {% elif result.classification == 'Suspicious' %}
+              <span class="badge-classification badge-suspicious fs-6"><i class="bi bi-exclamation-triangle-fill"></i> Suspicious</span>
+            {% else %}
+              <span class="badge-classification badge-high-risk fs-6"><i class="bi bi-shield-x"></i> High Risk</span>
+            {% endif %}
+          </h3>
+        </div>
+        <div class="text-end">
+          <span class="small text-secondary d-block">Risk Score</span>
+          <span class="fs-3 fw-bold {% if result.classification == 'Safe' %}text-success{% elif result.classification == 'Suspicious' %}text-warning{% else %}text-danger{% endif %}">
+            {{ result.risk_score }}<span class="fs-6 text-secondary">/100</span>
+          </span>
+        </div>
+      </div>
+
+      <div class="risk-progress mb-3">
+        <div class="h-100 {% if result.classification == 'Safe' %}bg-success{% elif result.classification == 'Suspicious' %}bg-warning{% else %}bg-danger{% endif %}" style="width: {{ result.risk_score }}%;"></div>
+      </div>
+
+      <div class="defanged-box font-mono small mb-3">
+        <span class="text-secondary me-2">Defanged URL:</span>{{ result.defanged_url }}
+      </div>
+
+      <div class="row g-2 mb-3">
+        <div class="col-sm-6">
+          <div class="indicator-item h-100">
+            <div class="small text-secondary">Registered Domain</div>
+            <div class="font-mono small fw-semibold text-light text-break">{{ result.registered_domain|default:result.normalized_domain }}</div>
+          </div>
+        </div>
+        <div class="col-sm-6">
+          <div class="indicator-item h-100">
+            <div class="small text-secondary">URL Breakdown</div>
+            <div class="small fw-semibold text-light">
+              {{ result.stats.url_length }} chars (Path: {{ result.stats.path_length }}, Query: {{ result.stats.query_length }})
+            </div>
+          </div>
+        </div>
+        <div class="col-sm-6">
+          <div class="indicator-item h-100">
+            <div class="small text-secondary">Detection Method</div>
+            <div class="small fw-semibold text-info">{{ result.detection_method }}</div>
+          </div>
+        </div>
+        <div class="col-sm-6">
+          <div class="indicator-item h-100">
+            <div class="small text-secondary">ML Phishing Probability</div>
+            <div class="small fw-semibold text-light">
+              {% if result.ml_probability != None %}
+                {{ result.ml_probability|floatformat:4 }} (Heuristic: {{ result.heuristic_score }}/100)
+              {% else %}
+                N/A (Rule-Based Fallback)
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="mb-3">
+        <h4 class="h6 fw-semibold">Explanation</h4>
+        <p class="small text-secondary mb-0">{{ result.explanation }}</p>
+      </div>
+
+      <div class="mb-3">
+        <h4 class="h6 fw-semibold mb-2">Detected Indicators</h4>
+        <div class="d-flex flex-column gap-2">
+          {% for ind in result.indicators %}
+          <div class="indicator-item">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <strong class="small">{{ ind.label }}</strong>
+              <span class="badge {% if ind.severity == 'high' %}bg-danger{% elif ind.severity == 'medium' %}bg-warning text-dark{% elif ind.severity == 'safe' %}bg-success{% else %}bg-info text-dark{% endif %}">
+                {{ ind.severity|upper }}
+              </span>
+            </div>
+            <div class="small text-secondary">{{ ind.detail }}</div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="mb-3">
+        <h4 class="h6 fw-semibold mb-2">Safety Recommendations</h4>
+        <ul class="small text-secondary mb-0 ps-3">
+          {% for rec in result.recommendations %}
+            <li class="mb-1">{{ rec }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+
+      {% if saved_record %}
+      <div class="pt-3 border-top border-secondary border-opacity-25 d-flex justify-content-between align-items-center">
+        <span class="small text-success"><i class="bi bi-database-check me-1"></i> Saved to your Scan History</span>
+        <a href="{% url 'scanner:url_detail' saved_record.id %}" class="btn btn-sm btn-cyber-outline">Open Saved Report</a>
+      </div>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="col-12 col-lg-5">
+    <div class="cyber-card mb-4">
+      <h2 class="h6 fw-semibold mb-3"><i class="bi bi-cpu text-info me-2"></i>Static Checks &amp; ML Telemetry</h2>
+      <ul class="small text-secondary ps-3 mb-3">
+        <li>Syntax &amp; URI scheme validation (HTTP/HTTPS only)</li>
+        <li>HTTPS encryption vs unencrypted HTTP detection</li>
+        <li>Direct IPv4/IPv6 host detection</li>
+        <li>Suspicious phishing/credential keyword analysis</li>
+        <li>Brand impersonation, Punycode (`xn--`), &amp; risky TLDs</li>
+        <li>Structural anomalies (`@` redirects, subdomains, entropy)</li>
+      </ul>
+
+      {% if model_metrics %}
+      <div class="indicator-item">
+        <div class="small fw-semibold text-info mb-2">Scikit-learn Evaluation ({{ model_metrics.selected_model.model_name }})</div>
+        <div class="small text-secondary mb-2">
+          Dataset: {{ model_metrics.dataset_name }} ({{ model_metrics.total_samples }} URLs; 80/20 split)
+        </div>
+        <div class="row g-2 small mb-2">
+          <div class="col-6">Accuracy: <strong class="text-light">{{ model_metrics.selected_model.accuracy }}</strong></div>
+          <div class="col-6">Precision: <strong class="text-light">{{ model_metrics.selected_model.precision }}</strong></div>
+          <div class="col-6">Recall: <strong class="text-light">{{ model_metrics.selected_model.recall }}</strong></div>
+          <div class="col-6">F1-Score: <strong class="text-light">{{ model_metrics.selected_model.f1_score }}</strong></div>
+        </div>
+        <div class="small text-secondary font-mono">
+          Confusion Matrix: {{ model_metrics.selected_model.confusion_matrix }}
+        </div>
+      </div>
+      {% else %}
+      <div class="indicator-item">
+        <div class="small fw-semibold text-warning mb-1">Rule-Based Static Fallback Active</div>
+        <div class="small text-secondary">Trained ML model file not present; using transparent static rules only.</div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  document.querySelectorAll('.sample-url-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      const input = document.getElementById('{{ form.url.id_for_label }}');
+      if (input) {
+        input.value = btn.getAttribute('data-url');
+        input.focus();
+      }
+    });
+  });
+</script>
+{% endblock %}

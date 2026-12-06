@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+
+{% block title %}Login | Cyber Shield AI{% endblock %}
+
+{% block auth_content %}
+<div class="auth-wrapper">
+  <div class="auth-card">
+    <div class="text-center mb-4">
+      <div class="brand-icon mx-auto mb-3" style="width:52px;height:52px;font-size:1.5rem;">
+        <i class="bi bi-shield-check"></i>
+      </div>
+      <h1 class="h4 fw-bold mb-1">Cyber Shield AI</h1>
+      <p class="text-secondary small mb-0">Sign in to access your Threat Analysis SOC</p>
+    </div>
+
+    {% if form.errors %}
+      <div class="alert alert-danger py-2 small" role="alert">
+        Invalid username or password. Please verify your credentials.
+      </div>
+    {% endif %}
+
+    <form method="post" novalidate>
+      {% csrf_token %}
+      <div class="mb-3">
+        <label for="{{ form.username.id_for_label }}" class="form-label small text-secondary fw-medium">Username</label>
+        {{ form.username }}
+      </div>
+      <div class="mb-4">
+        <label for="{{ form.password.id_for_label }}" class="form-label small text-secondary fw-medium">Password</label>
+        {{ form.password }}
+        <div class="d-flex justify-content-end mt-2">
+          <a href="{% url 'accounts:password_reset' %}" class="text-info text-decoration-none small">Forgot Password?</a>
+        </div>
+      </div>
+      <button type="submit" class="btn btn-cyber w-100 py-2">
+        <i class="bi bi-box-arrow-in-right me-1"></i> Sign In
+      </button>
+    </form>
+
+    <div class="text-center mt-4 pt-3 border-top border-secondary border-opacity-25">
+      <span class="text-secondary small">New analyst?</span>
+      <a href="{% url 'accounts:register' %}" class="text-info text-decoration-none small fw-semibold ms-1">Create an account</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

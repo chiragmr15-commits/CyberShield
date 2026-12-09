@@ -57,7 +57,7 @@ Cyber shield project/
 ├── ml/
 │   ├── data/                 # UCI PhiUSIIL Phishing URL Dataset CSV
 │   ├── models/               # Saved Scikit-learn model (.joblib) & evaluation JSON
-│   ├── features.py           # 25 static lexical URL feature extractors
+│   ├── features.py           # 20 static lexical URL feature extractors
 │   └── train_model.py        # Dataset loader, model training, and evaluation script
 ├── scanner/
 │   ├── services/
@@ -120,11 +120,9 @@ Cyber shield project/
 ## Explanation of Detection Methods
 
 ### 1. URL Phishing Detection (Hybrid ML + Static Heuristics)
-- **Dataset:** Trained on the **PhiUSIIL Phishing URL Dataset (UCI ID 967)** containing `235,795` labelled URLs (`134,850` legitimate and `100,945` phishing), split 80% training (`188,636`) / 20% testing (`47,159`) with stratification.
-- **Features:** `25` purely static lexical features extracted from the URL string without making any HTTP or DNS calls (`ml/features.py`).
-- **Model Evaluation (`ml/models/model_metrics.json`):**
-  - **LogisticRegression (Selected, 1.8 KB):** Accuracy `0.9982`, Precision `1.0000`, Recall `0.9958`, F1-Score `0.9979`, Confusion Matrix `[[26970, 0], [84, 20105]]`.
-  - **RandomForestClassifier (Baseline):** Accuracy `0.9974`, Precision `0.9998`, Recall `0.9943`, F1-Score `0.9970`, Confusion Matrix `[[26965, 5], [116, 20073]]`.
+- **Dataset:** Trained on the **PhiUSIIL Phishing URL Dataset (UCI ID 967)**. Training removes unusable and duplicate URLs, then uses a stratified 80/20 train/test split.
+- **Features:** `20` purely static lexical features extracted from the URL string without making any HTTP or DNS calls (`ml/features.py`). Training and inference share the same ordered feature extractor.
+- **Model Evaluation (`ml/models/model_metrics.json`):** Each training run compares Logistic Regression with a Random Forest baseline and writes accuracy, phishing precision/recall/F1, legitimate-class specificity, ROC-AUC, PR-AUC (scikit-learn average precision), confusion matrices, and per-class classification reports.
 - **Transparent Fallback:** If `ml/models/url_phishing_model.joblib` is missing or cannot be loaded, the scanner automatically switches to `Rule-Based Static Analysis (ML Fallback)` and clearly labels the detection method in the UI and database.
 - **Bias Guard:** Because public URL datasets often contain mostly root homepages in their legitimate class, clean HTTPS URLs with zero heuristic risk indicators are guarded against false positives caused by non-root paths (e.g., `/docs/guide`).
 
